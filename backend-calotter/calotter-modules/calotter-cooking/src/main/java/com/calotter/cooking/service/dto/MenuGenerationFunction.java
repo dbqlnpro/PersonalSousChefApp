@@ -10,8 +10,8 @@ import lombok.NoArgsConstructor;
 import java.util.List;
 
 /**
- * Menu Generation Function 用于 Spring AI Function Calling
- * 定义菜单生成的结构化输出格式，减少 Prompt 中的格式说明 token
+ * Structured output schema for Spring AI function calling.
+ * Keeps menu-generation JSON typed so the prompt does not need format instructions.
  */
 @Data
 @Builder
@@ -42,22 +42,22 @@ public class MenuGenerationFunction {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class RecipeOption {
-        // 移除 "菜品名称" 描述，字段名 title 已经很清楚
+        // No extra description: field name `title` is sufficient
         @JsonProperty(required = true)
         private String title;
         
-        // 移除 "简短描述" 描述
+        // No extra description for shortDescription
         private String shortDescription;
         
-        // 移除 "份数" 描述
+        // No extra description for servings
         @JsonProperty(required = true)
         private Integer servings;
         
-        // 移除 "烹饪时间（分钟）" 描述，字段名 cookingTimeMin 已经很清楚
+        // No extra description: field name `cookingTimeMin` is sufficient
         @JsonProperty(required = true)
         private Integer cookingTimeMin;
         
-        // 简化描述，只保留枚举值
+        // Short description: enum values only
         @JsonPropertyDescription("easy, medium, or hard")
         @JsonProperty(required = true)
         private String difficulty;
@@ -70,11 +70,11 @@ public class MenuGenerationFunction {
         @JsonProperty(required = true)
         private NutritionEstimateOption nutritionEstimate;
         
-        // 移除描述，字段名 ingredients 已经很清楚
+        // No extra description: field name `ingredients` is sufficient
         @JsonProperty(required = true)
         private List<IngredientOption> ingredients;
         
-        // 移除描述，字段名 steps 已经很清楚
+        // No extra description: field name `steps` is sufficient
         @JsonProperty(required = true)
         private List<StepOption> steps;
     }
@@ -84,19 +84,19 @@ public class MenuGenerationFunction {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class NutritionEstimateOption {
-        // 移除描述，字段名 calories 已经很清楚
+        // No extra description: field name `calories` is sufficient
         @JsonProperty(required = true)
         private Double calories;
         
-        // 移除描述，字段名 proteinG 已经很清楚
+        // No extra description: field name `proteinG` is sufficient
         @JsonProperty(required = true)
         private Double proteinG;
         
-        // 移除描述，字段名 fatG 已经很清楚
+        // No extra description: field name `fatG` is sufficient
         @JsonProperty(required = true)
         private Double fatG;
         
-        // 移除描述，字段名 carbsG 已经很清楚
+        // No extra description: field name `carbsG` is sufficient
         @JsonProperty(required = true)
         private Double carbsG;
     }
@@ -106,20 +106,20 @@ public class MenuGenerationFunction {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class IngredientOption {
-        // 移除描述，字段名 name 已经很清楚
+        // No extra description: field name `name` is sufficient
         @JsonProperty(required = true)
         private String name;
         
-        // 移除描述，字段名 amountValue 已经很清楚
+        // No extra description: field name `amountValue` is sufficient
         @JsonProperty(required = true)
         private Double amountValue;
         
-        // 简化描述，只保留单位示例
+        // Short description: unit examples only
         @JsonPropertyDescription("g, ml, pcs, etc")
         @JsonProperty(required = true)
         private String amountUnit;
         
-        // 移除描述，字段名 isOptional 已经很清楚
+        // No extra description: field name `isOptional` is sufficient
         private Boolean isOptional = false;
     }
     
@@ -128,15 +128,15 @@ public class MenuGenerationFunction {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class StepOption {
-        // 移除描述，字段名 stepNumber 已经很清楚
+        // No extra description: field name `stepNumber` is sufficient
         @JsonProperty(required = true)
         private Integer stepNumber;
         
-        // 移除描述，字段名 instruction 已经很清楚
+        // No extra description: field name `instruction` is sufficient
         @JsonProperty(required = true)
         private String instruction;
         
-        // 移除描述，字段名 stepTimeMin 已经很清楚
+        // No extra description: field name `stepTimeMin` is sufficient
         private Integer stepTimeMin;
     }
 }

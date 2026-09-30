@@ -168,6 +168,84 @@ If production requires a dedicated JWT secret:
 
 ---
 
+## Gemini Vision: Photos to Inventory
+
+The app uses **Gemini** (`gemini-2.5-flash`) to turn unstructured photos into structured inventory rows: ingredient name, quantity, and unit. Names are constrained to the standard catalog (`ref_standard_ingredients`); units are corrected against each item’s allowed units; only catalog-backed rows are persisted.
+
+### End-to-end flow
+
+1. **Capture / upload** — `frontend-app/lib/features/add_item/pages/add_item_page.dart` (`_handleCloudRecognition` / Cloud Expert tab) picks an image and calls `CloudVisionService.identifyIngredients`.
+2. **Vision + structured JSON** — `frontend-app/lib/services/ai/cloud_vision_service.dart`:
+   - Sends the image as a Gemini `DataPart` plus a strict prompt.
+   - Forces `responseMimeType: application/json`.
+   - Injects the full standard name list (`standardIngredientNames` in `frontend-app/lib/core/config/ingredient_icon_config.dart`) and forbids invented names or unlisted synonyms except closest catalog matches.
+   - Requires per-item `name`, `quantity` (number), and `unit`, with unit rules (liquids → `L`/`ml`, countable → `pcs`, bulk solids → `kg`/`g`).
+   - Strips markdown fences and parses the JSON list into `Ingredient` objects (quantity defaults to `1.0` if missing).
+3. **Review, map, and correct** — `frontend-app/lib/features/add_item/pages/review_ingredients_page.dart`:
+   - Alias + singular/plural normalization (`_normalizeIngredientNameForLookup`) before catalog lookup.
+   - Resolves `standardIngredientId` via `InventoryApiService.findStandardIngredientIdByName`.
+   - Loads allowed units (`GET /api/inventory/standard-ingredients/{id}/allowed-units`) and rewrites illegal units to `primaryUnit` (or the first allowed unit).
+   - `_saveIngredientsToDatabase` writes each row with name, quantity, unit, expiry, and `standardIngredientId`. Items that cannot be mapped to the catalog are skipped, not invented.
+4. **Server-side gate** — `InventoryService.createIngredient` in `backend-calotter/.../inventory/service/InventoryService.java`:
+   - Rejects missing `standardIngredientId`.
+   - `UnitValidationService.validateUnit` checks the unit against `StandardIngredient` primary/secondary units before insert.
+
+YOLO on-device recognition is a separate path; the Cloud Expert path above is the Gemini vision pipeline.
+
+**Config:** frontend `ApiConfig.geminiApiKey`; backend catalog APIs under `/api/inventory/standard-ingredients`.
+
+---
+
+## Grounding Menus and Allergens (Anti-Hallucination)
+
+Menu generation and allergen data are not free-form LLM text. Inputs are cleaned and **whitelisted against standard libraries**; Gemini is then bound to a **function-calling / structured-output schema**. Diet and allergy rules outrank “use leftover inventory.”
+
+### 1. Data cleaning before the model runs
+
+`AiMenuService.generateMenus` (`backend-calotter/.../cooking/service/AiMenuService.java`):
+
+- Treats `allergies == null` as `[]` (no allergy).
+- Maps `["none"]` to `[]`; strips the token `"none"` when mixed with real names.
+- Does **not** merge `dietHabits` into `avoidIngredients` (hard diet vs soft avoid stay separate).
+- Optionally fills inventory, cookware, and seasonings from the household so the model is not asked to invent kitchen state.
+
+`DietaryStylesValidator` (`backend-calotter/.../user/service/DietaryStylesValidator.java`) strips empty values and Chinese characters from `DIET_HABITS` / `AVOID_INGREDIENT`, then lowercases remaining tokens.
+
+### 2. Standard-library protocol (whitelist)
+
+| Domain | Store | Enforcement |
+|--------|--------|-------------|
+| Allergens | `ref_standard_allergens` (`RefAllergen`) | `UserService.updateUserAllergies` rejects any name not in `findByNameIn`. `RecipeFilterValidationService` repeats the same check on menu filters. |
+| Avoid ingredients | `ref_standard_ingredients` | Filter names must exist (`findFirstByNameIgnoreCase`). |
+| Diet habits, cuisine, taste | `PreferenceStandardLibrary` | Invalid tokens throw `IllegalArgumentException`. |
+
+`RecipeFilterValidationService.validate` runs **after** allergy cleaning and **before** the Gemini call. Invalid filters never reach the model.
+
+### 3. Function-calling schema for menus
+
+Default provider: Spring AI Gemini (`ai.api.mode: spring-ai-gemini`, `AiConfig`).
+
+- `SpringAiGeminiMenuGenerationService` builds a compact context (`Urgent`/`Regular` inventory with amounts, `DishCount`, calories, time, difficulty, cookers, seasonings, `Allergies`, `DietHabits`, `Avoid`, cuisines, tastes).
+- Empty cookware/seasoning lists are sent as explicit `NONE (...)` so the model cannot assume “no restriction.”
+- System prompt: generate exactly 3 menus; **strictly honor Allergies / DietHabits / Avoid even if those items appear in urgent inventory**.
+- Output is bound with Spring AI `ChatClient...entity(MenuGenerationFunction.class)` — a typed function schema in `MenuGenerationFunction.java` (`menus[]` → recipes with required `title`, servings, time, difficulty, category, nutrition, ingredients with `name`/`amountValue`/`amountUnit`, steps). Free-form prose is not accepted as the contract.
+
+Model: `gemini-2.5-flash-lite` (`spring.ai.google.genai` in `application.yml`). Requires `GEMINI_API_KEY` (and `GEMINI_PROJECT_ID` as configured).
+
+### 4. Pipeline summary
+
+```
+User / household profile
+  → clean allergies ("none"/null) + DietaryStylesValidator
+  → RecipeFilterValidationService (standard libraries)
+  → SpringAiGeminiMenuGenerationService (schema-bound JSON)
+  → MenuDTO list
+```
+
+Together, whitelist validation, input sanitization, and structured function output keep allergen and menu fields inside catalogs instead of unconstrained LLM text.
+
+---
+
 ## Optional Modules
 
 - **yolo-training/**: ingredient image recognition model training (Python). See scripts and data notes in that directory.

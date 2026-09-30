@@ -103,7 +103,7 @@ class InventoryServiceTest {
         // When & Then
         assertThatThrownBy(() -> inventoryService.createLeftover(leftoverRequest))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("家庭不存在");
+                .hasMessageContaining("Household not found");
         
         verify(leftoverRepository, never()).save(any());
     }
@@ -160,7 +160,7 @@ class InventoryServiceTest {
         // When & Then
         assertThatThrownBy(() -> inventoryService.updateLeftover(1L, leftoverRequest))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("剩菜不存在");
+                .hasMessageContaining("Leftover dish not found");
 
         verify(leftoverRepository, never()).save(any());
     }
@@ -190,7 +190,7 @@ class InventoryServiceTest {
         // When & Then
         assertThatThrownBy(() -> inventoryService.getLeftover(1L))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("剩菜不存在");
+                .hasMessageContaining("Leftover dish not found");
     }
 
     @Test
@@ -250,7 +250,7 @@ class InventoryServiceTest {
         // When & Then
         assertThatThrownBy(() -> inventoryService.deleteLeftover(1L))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("剩菜不存在");
+                .hasMessageContaining("Leftover dish not found");
 
         verify(leftoverRepository, never()).deleteById(any());
     }

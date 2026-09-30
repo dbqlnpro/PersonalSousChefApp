@@ -10,11 +10,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    # 1. 拉取代码
+    # 1. Checkout the repository
     - name: Checkout code
       uses: actions/checkout@v4
 
-    # 2. 设置 Java 17 环境
+    # 2. Set up Java 17
     - name: Set up JDK 17
       uses: actions/setup-java@v4
       with:
@@ -22,12 +22,12 @@ jobs:
         distribution: 'temurin'
         cache: maven
 
-    # 3. Maven 构建
+    # 3. Maven build
     - name: Build with Maven
       run: mvn -B clean install -DskipTests
       working-directory: ./backend-calotter
 
-    # 👇 每次部署前，自动清理旧的 jar 包和缓存，防止磁盘写满
+    # Before each deploy: remove old jars and caches so the disk does not fill up
     - name: Pre-cleanup Disk Space
       uses: appleboy/ssh-action@master
       with:
@@ -36,18 +36,18 @@ jobs:
         key: ${{ secrets.SSH_PRIVATE_KEY }}
         script: |
           echo "Cleaning up disk space..."
-          # 1. 强制删除旧的 jar 包 (关键!)
+          # 1. Force-delete old jar files (required)
           rm -f /opt/calotter/*.jar
-          # 2. 清理 apt 缓存
+          # 2. Clean apt cache
           sudo apt-get clean
-          # 3. 检查空间
+          # 3. Check remaining disk space
           df -h
 
-    # 4. 把打好的 Jar 包传到服务器
+    # 4. Copy the built jar to the server
     - name: Copy Jar to Server
       uses: appleboy/scp-action@master
       with:
-        # 注意：请确保 GitHub Secrets 里配置的名字是 SERVER_HOST 还是 SERVER_IP
+        # Use SERVER_HOST as configured in GitHub Secrets (not SERVER_IP)
         host: ${{ secrets.SERVER_HOST }}
         username: ${{ secrets.SERVER_USER }}
         key: ${{ secrets.SSH_PRIVATE_KEY }}
@@ -55,11 +55,11 @@ jobs:
         target: "/opt/calotter"
         strip_components: 3
 
-    # 5. 远程重启服务 (防自杀版：按端口关闭 + 环境变量注入)
+    # 5. Restart remotely: free port 8080, then inject env vars and start the app
     - name: Restart Application
       uses: appleboy/ssh-action@master
       env:
-        # 把 Secrets 注入到当前 step，这样 envs 才能把它们传到远程脚本
+        # Inject Secrets into this step so `envs` can forward them to the remote script
         DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
         GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         GEMINI_PROJECT_ID: ${{ secrets.GEMINI_PROJECT_ID }}
@@ -68,31 +68,31 @@ jobs:
         host: ${{ secrets.SERVER_HOST }}
         username: ${{ secrets.SERVER_USER }}
         key: ${{ secrets.SSH_PRIVATE_KEY }}
-        # 把这几个变量从 runner 传到远程服务器的脚本环境
+        # Forward these variables from the runner into the remote script environment
         envs: DB_PASSWORD,GEMINI_API_KEY,GEMINI_PROJECT_ID,GROQ_API_KEY
         script: |
           echo "Deployment script started..."
           
-          # 在服务器里把传进来的变量变成真正的“环境变量”，System.getenv() 才能读到
+          # Export forwarded vars so the JVM can read them via System.getenv()
           export DB_PASSWORD=$DB_PASSWORD
           export GEMINI_API_KEY=$GEMINI_API_KEY
           export GEMINI_PROJECT_ID=$GEMINI_PROJECT_ID
           export GROQ_API_KEY=$GROQ_API_KEY
           
-          # 释放 8080 端口
+          # Free port 8080
           echo "Freeing port 8080..."
           sudo apt-get update && sudo apt-get install -y psmisc
           sudo fuser -k 8080/tcp || true
           sleep 5
           
-          # 进入目录
+          # Change to the deploy directory
           cd /opt/calotter
           
-          # 找到最新的 jar 包
+          # Use the newest jar
           JAR_NAME=$(ls -t *.jar | head -1)
           echo "Starting $JAR_NAME ..."
           
-          # 后台启动（API Key 等已通过 export 注入，程序从环境变量读取，无需写在命令里）
+          # Start in the background (API keys come from export; no need to pass them on the command line)
           nohup java -jar $JAR_NAME \
             --spring.datasource.url=jdbc:postgresql://localhost:5432/calotter \
             --spring.datasource.username=postgres \

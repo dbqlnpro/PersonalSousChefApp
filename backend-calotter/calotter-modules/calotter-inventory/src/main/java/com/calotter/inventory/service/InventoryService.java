@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * 库存服务
+ * Inventory service
  */
 @Service
 @RequiredArgsConstructor
@@ -35,29 +35,29 @@ public class InventoryService {
     private final StandardSpiceRepository standardSpiceRepository;
     private final StandardUtensilRepository standardUtensilRepository;
     private final HouseholdRepository householdRepository;
-    private final UnitValidationService unitValidationService; // ✅ 新增：单位验证服务
+    private final UnitValidationService unitValidationService; // Unit validation
 
-    // ==================== 食材管理 ====================
+    // ==================== Ingredients ====================
 
     /**
-     * 创建食材
+     * Create an ingredient
      */
     @Transactional
     public IngredientResponse createIngredient(IngredientRequest request) {
         if (request.getStandardIngredientId() == null) {
-            throw new IllegalArgumentException("标准食材ID不能为空");
+            throw new IllegalArgumentException("Standard ingredient ID is required");
         }
         
-        // ✅ 验证单位是否合法
+        // Validate that the unit is allowed for this standard ingredient
         if (request.getUnit() != null) {
             unitValidationService.validateUnit(request.getStandardIngredientId(), request.getUnit());
         }
         
         Household household = householdRepository.findById(request.getHouseholdId())
-                .orElseThrow(() -> new IllegalArgumentException("家庭不存在"));
+                .orElseThrow(() -> new IllegalArgumentException("Household not found"));
         
         StandardIngredient standardIngredient = standardIngredientRepository.findById(request.getStandardIngredientId())
-                .orElseThrow(() -> new IllegalArgumentException("标准食材不存在"));
+                .orElseThrow(() -> new IllegalArgumentException("Standard ingredient not found"));
 
         Ingredient ingredient = new Ingredient();
         ingredient.setHousehold(household);
@@ -72,12 +72,12 @@ public class InventoryService {
     }
 
     /**
-     * 更新食材
+     * Update an ingredient
      */
     @Transactional
     public IngredientResponse updateIngredient(Long id, IngredientRequest request) {
         Ingredient ingredient = ingredientRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("食材不存在"));
+                .orElseThrow(() -> new IllegalArgumentException("Ingredient not found"));
 
         Long standardIngredientId = request.getStandardIngredientId() != null 
             ? request.getStandardIngredientId() 
@@ -85,11 +85,11 @@ public class InventoryService {
 
         if (request.getStandardIngredientId() != null) {
             StandardIngredient standardIngredient = standardIngredientRepository.findById(request.getStandardIngredientId())
-                    .orElseThrow(() -> new IllegalArgumentException("标准食材不存在"));
+                    .orElseThrow(() -> new IllegalArgumentException("Standard ingredient not found"));
             ingredient.setMetadata(standardIngredient);
         }
 
-        // ✅ 如果更新了单位，验证单位是否合法（基于当前的标准食材）
+        // If the unit is being updated, validate it against the current standard ingredient
         if (request.getUnit() != null) {
             unitValidationService.validateUnit(standardIngredientId, request.getUnit());
         }
@@ -112,16 +112,16 @@ public class InventoryService {
     }
 
     /**
-     * 获取食材详情
+     * Get ingredient details
      */
     public IngredientResponse getIngredient(Long id) {
         Ingredient ingredient = ingredientRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("食材不存在"));
+                .orElseThrow(() -> new IllegalArgumentException("Ingredient not found"));
         return toIngredientResponse(ingredient);
     }
 
     /**
-     * 获取家庭的所有食材
+     * List all ingredients for a household
      */
     public List<IngredientResponse> getIngredientsByHousehold(Long householdId) {
         List<Ingredient> ingredients = ingredientRepository.findByHouseholdId(householdId);
@@ -131,44 +131,44 @@ public class InventoryService {
     }
 
     /**
-     * 删除食材
+     * Delete an ingredient
      */
     @Transactional
     public void deleteIngredient(Long id) {
         if (!ingredientRepository.existsById(id)) {
-            throw new IllegalArgumentException("食材不存在");
+            throw new IllegalArgumentException("Ingredient not found");
         }
         ingredientRepository.deleteById(id);
     }
 
     /**
-     * 扣减食材库存（用于烹饪模块）
+     * Deduct ingredient stock (used by the cooking module)
      */
     @Transactional
     public void deductIngredient(Long id, Double amount) {
         Ingredient ingredient = ingredientRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("食材不存在"));
+                .orElseThrow(() -> new IllegalArgumentException("Ingredient not found"));
         
         if (ingredient.getQuantity() < amount) {
-            throw new IllegalArgumentException("库存不足");
+            throw new IllegalArgumentException("Insufficient stock");
         }
         
         ingredient.setQuantity(ingredient.getQuantity() - amount);
         ingredientRepository.save(ingredient);
     }
 
-    // ==================== 调料管理 ====================
+    // ==================== Spices ====================
 
     /**
-     * 创建调料
+     * Create a spice
      */
     @Transactional
     public SpiceResponse createSpice(SpiceRequest request) {
         Household household = householdRepository.findById(request.getHouseholdId())
-                .orElseThrow(() -> new IllegalArgumentException("家庭不存在"));
+                .orElseThrow(() -> new IllegalArgumentException("Household not found"));
         
         StandardSpice standardSpice = standardSpiceRepository.findById(request.getStandardSpiceId())
-                .orElseThrow(() -> new IllegalArgumentException("标准调料不存在"));
+                .orElseThrow(() -> new IllegalArgumentException("Standard spice not found"));
 
         HouseholdSpice spice = new HouseholdSpice();
         spice.setHousehold(household);
@@ -181,16 +181,16 @@ public class InventoryService {
     }
 
     /**
-     * 更新调料
+     * Update a spice
      */
     @Transactional
     public SpiceResponse updateSpice(Long id, SpiceRequest request) {
         HouseholdSpice spice = spiceRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("调料不存在"));
+                .orElseThrow(() -> new IllegalArgumentException("Spice not found"));
 
         if (request.getStandardSpiceId() != null) {
             StandardSpice standardSpice = standardSpiceRepository.findById(request.getStandardSpiceId())
-                    .orElseThrow(() -> new IllegalArgumentException("标准调料不存在"));
+                    .orElseThrow(() -> new IllegalArgumentException("Standard spice not found"));
             spice.setMetadata(standardSpice);
         }
 
@@ -206,16 +206,16 @@ public class InventoryService {
     }
 
     /**
-     * 获取调料详情
+     * Get spice details
      */
     public SpiceResponse getSpice(Long id) {
         HouseholdSpice spice = spiceRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("调料不存在"));
+                .orElseThrow(() -> new IllegalArgumentException("Spice not found"));
         return toSpiceResponse(spice);
     }
 
     /**
-     * 获取家庭的所有调料
+     * List all spices for a household
      */
     public List<SpiceResponse> getSpicesByHousehold(Long householdId) {
         List<HouseholdSpice> spices = spiceRepository.findByHouseholdId(householdId);
@@ -225,25 +225,25 @@ public class InventoryService {
     }
 
     /**
-     * 删除调料
+     * Delete a spice
      */
     @Transactional
     public void deleteSpice(Long id) {
         if (!spiceRepository.existsById(id)) {
-            throw new IllegalArgumentException("调料不存在");
+            throw new IllegalArgumentException("Spice not found");
         }
         spiceRepository.deleteById(id);
     }
 
     /**
-     * 切换调料可用性（toggle）
+     * Toggle spice availability
      */
     @Transactional
     public SpiceResponse toggleSpiceAvailability(Long id) {
         HouseholdSpice spice = spiceRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("调料不存在"));
+                .orElseThrow(() -> new IllegalArgumentException("Spice not found"));
         
-        // 切换可用性：true变false，false变true
+        // Flip availability: true -> false, false/null -> true
         Boolean currentAvailability = spice.getIsAvailable();
         spice.setIsAvailable(currentAvailability == null || !currentAvailability);
         
@@ -251,18 +251,18 @@ public class InventoryService {
         return toSpiceResponse(spice);
     }
 
-    // ==================== 厨具管理 ====================
+    // ==================== Utensils ====================
 
     /**
-     * 创建厨具
+     * Create a utensil
      */
     @Transactional
     public UtensilResponse createUtensil(UtensilRequest request) {
         Household household = householdRepository.findById(request.getHouseholdId())
-                .orElseThrow(() -> new IllegalArgumentException("家庭不存在"));
+                .orElseThrow(() -> new IllegalArgumentException("Household not found"));
         
         StandardUtensil standardUtensil = standardUtensilRepository.findById(request.getStandardUtensilId())
-                .orElseThrow(() -> new IllegalArgumentException("标准厨具不存在"));
+                .orElseThrow(() -> new IllegalArgumentException("Standard utensil not found"));
 
         HouseholdUtensil utensil = new HouseholdUtensil();
         utensil.setHousehold(household);
@@ -275,16 +275,16 @@ public class InventoryService {
     }
 
     /**
-     * 更新厨具
+     * Update a utensil
      */
     @Transactional
     public UtensilResponse updateUtensil(Long id, UtensilRequest request) {
         HouseholdUtensil utensil = utensilRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("厨具不存在"));
+                .orElseThrow(() -> new IllegalArgumentException("Utensil not found"));
 
         if (request.getStandardUtensilId() != null) {
             StandardUtensil standardUtensil = standardUtensilRepository.findById(request.getStandardUtensilId())
-                    .orElseThrow(() -> new IllegalArgumentException("标准厨具不存在"));
+                    .orElseThrow(() -> new IllegalArgumentException("Standard utensil not found"));
             utensil.setMetadata(standardUtensil);
         }
 
@@ -300,16 +300,16 @@ public class InventoryService {
     }
 
     /**
-     * 获取厨具详情
+     * Get utensil details
      */
     public UtensilResponse getUtensil(Long id) {
         HouseholdUtensil utensil = utensilRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("厨具不存在"));
+                .orElseThrow(() -> new IllegalArgumentException("Utensil not found"));
         return toUtensilResponse(utensil);
     }
 
     /**
-     * 获取家庭的所有厨具
+     * List all utensils for a household
      */
     public List<UtensilResponse> getUtensilsByHousehold(Long householdId) {
         List<HouseholdUtensil> utensils = utensilRepository.findByHouseholdId(householdId);
@@ -319,25 +319,25 @@ public class InventoryService {
     }
 
     /**
-     * 删除厨具
+     * Delete a utensil
      */
     @Transactional
     public void deleteUtensil(Long id) {
         if (!utensilRepository.existsById(id)) {
-            throw new IllegalArgumentException("厨具不存在");
+            throw new IllegalArgumentException("Utensil not found");
         }
         utensilRepository.deleteById(id);
     }
 
     /**
-     * 切换厨具可用性（toggle）
+     * Toggle utensil availability
      */
     @Transactional
     public UtensilResponse toggleUtensilAvailability(Long id) {
         HouseholdUtensil utensil = utensilRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("厨具不存在"));
+                .orElseThrow(() -> new IllegalArgumentException("Utensil not found"));
         
-        // 切换可用性：true变false，false变true
+        // Flip availability: true -> false, false/null -> true
         Boolean currentAvailability = utensil.getIsAvailable();
         utensil.setIsAvailable(currentAvailability == null || !currentAvailability);
         
@@ -345,21 +345,21 @@ public class InventoryService {
         return toUtensilResponse(utensil);
     }
 
-    // ==================== 剩菜管理 ====================
+    // ==================== Leftovers ====================
 
     /**
-     * 创建剩菜
+     * Create a leftover dish
      */
     @Transactional
     public LeftoverResponse createLeftover(LeftoverRequest request) {
         Household household = householdRepository.findById(request.getHouseholdId())
-                .orElseThrow(() -> new IllegalArgumentException("家庭不存在"));
+                .orElseThrow(() -> new IllegalArgumentException("Household not found"));
 
         LeftoverDish leftover = new LeftoverDish();
         leftover.setHousehold(household);
         leftover.setOriginalDishId(request.getOriginalDishId());
         leftover.setCurrentQuantityGram(request.getCurrentQuantityGram());
-        // 设置初始重量（手动创建时，初始重量等于当前重量）
+        // On manual create, initial weight equals current weight
         leftover.setInitialQuantityGram(request.getCurrentQuantityGram());
         leftover.setProducedTime(request.getProducedTime());
 
@@ -368,12 +368,12 @@ public class InventoryService {
     }
 
     /**
-     * 更新剩菜
+     * Update a leftover dish
      */
     @Transactional
     public LeftoverResponse updateLeftover(Long id, LeftoverRequest request) {
         LeftoverDish leftover = leftoverRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("剩菜不存在"));
+                .orElseThrow(() -> new IllegalArgumentException("Leftover dish not found"));
 
         if (request.getOriginalDishId() != null) {
             leftover.setOriginalDishId(request.getOriginalDishId());
@@ -390,27 +390,27 @@ public class InventoryService {
     }
 
     /**
-     * 获取剩菜详情
+     * Get leftover details
      */
     public LeftoverResponse getLeftover(Long id) {
         LeftoverDish leftover = leftoverRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("剩菜不存在"));
+                .orElseThrow(() -> new IllegalArgumentException("Leftover dish not found"));
         
         return LeftoverResponse.builder()
                 .id(leftover.getId())
                 .householdId(leftover.getHousehold().getId())
                 .originalDishId(leftover.getOriginalDishId())
-                .dishName(leftover.getDishName()) // ✅ 从快照获取
-                .coverImage(leftover.getCoverImage()) // ✅ 从快照获取
-                .category(leftover.getCategory()) // ✅ 烹饪分类快照
+                .dishName(leftover.getDishName()) // From snapshot
+                .coverImage(leftover.getCoverImage()) // From snapshot
+                .category(leftover.getCategory()) // Cooking-category snapshot
                 .currentQuantityGram(leftover.getCurrentQuantityGram())
                 .producedTime(leftover.getProducedTime())
-                .caloriesPer100g(leftover.getCaloriesPer100g()) // ✅ 从快照获取
+                .caloriesPer100g(leftover.getCaloriesPer100g()) // From snapshot
                 .build();
     }
 
     /**
-     * 获取家庭的所有剩菜
+     * List all leftovers for a household
      */
     public List<LeftoverResponse> getLeftoversByHousehold(Long householdId) {
         List<LeftoverDish> leftovers = leftoverRepository.findByHouseholdId(householdId);
@@ -419,64 +419,63 @@ public class InventoryService {
                         .id(leftover.getId())
                         .householdId(leftover.getHousehold().getId())
                         .originalDishId(leftover.getOriginalDishId())
-                        .dishName(leftover.getDishName()) // ✅ 从快照获取
-                        .coverImage(leftover.getCoverImage()) // ✅ 从快照获取
-                        .category(leftover.getCategory()) // ✅ 烹饪分类快照
+                        .dishName(leftover.getDishName()) // From snapshot
+                        .coverImage(leftover.getCoverImage()) // From snapshot
+                        .category(leftover.getCategory()) // Cooking-category snapshot
                         .currentQuantityGram(leftover.getCurrentQuantityGram())
                         .producedTime(leftover.getProducedTime())
-                        .caloriesPer100g(leftover.getCaloriesPer100g()) // ✅ 从快照获取
+                        .caloriesPer100g(leftover.getCaloriesPer100g()) // From snapshot
                         .build())
                 .collect(Collectors.toList());
     }
 
     /**
-     * 删除剩菜
+     * Delete a leftover dish
      */
     @Transactional
     public void deleteLeftover(Long id) {
         if (!leftoverRepository.existsById(id)) {
-            throw new IllegalArgumentException("剩菜不存在");
+            throw new IllegalArgumentException("Leftover dish not found");
         }
         leftoverRepository.deleteById(id);
     }
 
     /**
-     * 部分更新剩菜（根据消费百分比更新数量）
-     * 
-     * @param id LeftoverDish ID
-     * @param consumedPercentage 消费百分比（0-100），例如：30.0 表示消费了 30%
-     * @return 更新后的 LeftoverResponse
+     * Partial update of a leftover: reduce quantity by a consumed percentage.
+     *
+     * @param id leftover dish ID
+     * @param consumedPercentage consumed percent (0–100), e.g. 30.0 means 30% consumed
+     * @return updated leftover response
      */
     @Transactional
     public LeftoverResponse patchLeftover(Long id, java.math.BigDecimal consumedPercentage) {
         LeftoverDish leftover = leftoverRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("剩菜不存在"));
+                .orElseThrow(() -> new IllegalArgumentException("Leftover dish not found"));
         
-        // 验证初始重量是否存在
+        // Require a valid initial weight
         if (leftover.getInitialQuantityGram() == null || leftover.getInitialQuantityGram() <= 0) {
-            throw new IllegalArgumentException("初始重量无效，无法计算消费量");
+            throw new IllegalArgumentException("Invalid initial weight; cannot compute consumption");
         }
         
-        // 验证消费百分比范围
+        // consumedPercentage must be in [0, 100]
         if (consumedPercentage.compareTo(java.math.BigDecimal.ZERO) < 0 ||
                 consumedPercentage.compareTo(java.math.BigDecimal.valueOf(100)) > 0) {
-            throw new IllegalArgumentException("消费百分比必须在 0-100 之间");
+            throw new IllegalArgumentException("Consumed percentage must be between 0 and 100");
         }
         
         Integer totalWeightGram = leftover.getInitialQuantityGram();
         
-        // 计算消费的重量
-        // consumedPercentage 是百分比（如 30.0 表示 30%）
+        // Grams consumed: consumedPercentage is a percent (e.g. 30.0 = 30%)
         java.math.BigDecimal consumedGrams = java.math.BigDecimal.valueOf(totalWeightGram)
                 .multiply(consumedPercentage)
                 .divide(java.math.BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP);
         
-        // 更新剩余重量：currentQuantityGram = currentQuantityGram - 消费的重量
+        // Remaining weight: currentQuantityGram minus grams consumed
         int newQuantity = leftover.getCurrentQuantityGram() - consumedGrams.intValue();
         
         if (newQuantity < 0) {
             throw new IllegalArgumentException(
-                String.format("消费后剩余重量不能小于0。当前剩余：%dg，尝试消费：%dg", 
+                String.format("Remaining weight cannot be negative after consumption. Current remaining: %dg, attempted consumption: %dg", 
                     leftover.getCurrentQuantityGram(), consumedGrams.intValue()));
         }
         
@@ -486,7 +485,7 @@ public class InventoryService {
         return getLeftover(id);
     }
 
-    // ==================== 转换方法 ====================
+    // ==================== DTO mapping ====================
 
     private IngredientResponse toIngredientResponse(Ingredient ingredient) {
         return IngredientResponse.builder()
@@ -525,9 +524,9 @@ public class InventoryService {
     }
 
     /**
-     * 转换 LeftoverDish 为 LeftoverResponse（已废弃，使用 getLeftover 或 getLeftoversByHousehold）
-     * 
-     * @deprecated 此方法不包含菜品信息，请使用通过 Service 层获取的方法
+     * Map LeftoverDish to LeftoverResponse (deprecated; use getLeftover or getLeftoversByHousehold).
+     *
+     * @deprecated Does not include dish snapshot fields; use the service-layer getters instead.
      */
     @Deprecated
     private LeftoverResponse toLeftoverResponse(LeftoverDish leftover) {
@@ -535,56 +534,56 @@ public class InventoryService {
                 .id(leftover.getId())
                 .householdId(leftover.getHousehold().getId())
                 .originalDishId(leftover.getOriginalDishId())
-                .dishName(null) // 需要通过 Service 获取
-                .coverImage(null) // 需要通过 Service 获取
+                .dishName(null) // Loaded via service getters
+                .coverImage(null) // Loaded via service getters
                 .currentQuantityGram(leftover.getCurrentQuantityGram())
                 .producedTime(leftover.getProducedTime())
-                .caloriesPer100g(null) // 需要通过 Service 获取
+                .caloriesPer100g(null) // Loaded via service getters
                 .build();
     }
 
-    // ==================== 标准食材库查询 ====================
+    // ==================== Standard catalog queries ====================
 
     /**
-     * 通过名称查找标准食材（精确匹配）
+     * Find a standard ingredient by exact name
      */
     public StandardIngredient findStandardIngredientByName(String name) {
         return standardIngredientRepository.findByName(name)
-                .orElseThrow(() -> new IllegalArgumentException("标准食材不存在: " + name));
+                .orElseThrow(() -> new IllegalArgumentException("Standard ingredient not found: " + name));
     }
 
     /**
-     * 通过名称模糊查找标准食材（不区分大小写）
+     * Search standard ingredients by name (case-insensitive contains)
      */
     public List<StandardIngredient> searchStandardIngredientsByName(String name) {
         return standardIngredientRepository.findByNameContainingIgnoreCase(name);
     }
 
     /**
-     * 获取所有标准食材列表
+     * List all standard ingredients
      */
     public List<StandardIngredient> getAllStandardIngredients() {
         return standardIngredientRepository.findAll();
     }
 
     /**
-     * 获取所有标准厨具列表
+     * List all standard utensils
      */
     public List<com.calotter.common.core.domain.entity.StandardUtensil> getAllStandardUtensils() {
         return standardUtensilRepository.findAll();
     }
 
     /**
-     * 获取所有标准调料列表
+     * List all standard spices
      */
     public List<com.calotter.common.core.domain.entity.StandardSpice> getAllStandardSpices() {
         return standardSpiceRepository.findAll();
     }
 
     /**
-     * ✅ 获取标准食材的允许单位列表
-     * @param standardIngredientId 标准食材ID
-     * @return 允许的单位列表
+     * Allowed units for a standard ingredient.
+     * @param standardIngredientId standard ingredient ID
+     * @return list of allowed units
      */
     public List<String> getAllowedUnits(Long standardIngredientId) {
         return unitValidationService.getAllowedUnits(standardIngredientId);

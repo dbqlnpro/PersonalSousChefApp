@@ -7,14 +7,14 @@ import 'package:personal_sous_chef/core/config/api_config.dart';
 import 'package:personal_sous_chef/core/config/ingredient_icon_config.dart';
 import 'package:personal_sous_chef/data/models/ingredient.dart';
 
-/// 云端视觉识别服务（Gemini）
-/// 负责识别图片中的多食材、预估数量及单位，并返回结构化列表。
-/// 与 [ReviewIngredientsPage] 的校验逻辑配合：自动匹配标准库 ID、自动纠正单位。
+/// Cloud vision recognition service (Gemini).
+/// Identifies multiple ingredients in a photo, estimates quantity and unit, and returns a structured list.
+/// Works with [ReviewIngredientsPage] validation: match standard-library IDs and auto-correct units.
 class CloudVisionService {
   static const String _modelId = 'gemini-2.5-flash';
 
-  /// 发送图片到 Gemini 进行多食材识别。
-  /// 返回识别到的食材列表，如果失败返回空列表。
+  /// Send an image to Gemini for multi-ingredient recognition.
+  /// Returns the recognized ingredient list, or an empty list on failure.
   Future<List<Ingredient>> identifyIngredients(File imageFile) async {
     if (ApiConfig.geminiApiKey.isEmpty) {
       debugPrint('❌ Cloud AI Error: API Key is empty');
@@ -32,7 +32,7 @@ class CloudVisionService {
 
       final Uint8List imageBytes = await imageFile.readAsBytes();
 
-      // 第一层防护：把后端标准食材表（140 条）注入 Prompt，与 ref_standard_ingredients 一致
+      // First guard: inject the backend standard ingredient list (~140 names), matching ref_standard_ingredients
       final String validIngredientsString = standardIngredientNames.join(", ");
 
       final content = [
@@ -66,7 +66,7 @@ class CloudVisionService {
 
       if (text == null || text.isEmpty) return [];
 
-      // --- JSON 解析与容错处理 ---
+      // --- JSON parse with markdown-fence fallback ---
       String jsonString = text;
       if (jsonString.startsWith('```json')) {
         jsonString = jsonString
